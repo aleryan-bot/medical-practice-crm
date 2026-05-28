@@ -1,54 +1,34 @@
-export type Temperature = "cold" | "warm" | "hot";
+export type Role = "admin" | "staff";
+export type UserStatus = "invited" | "active";
+export type ContactCategory = "media" | "vendor" | "insurance" | "community" | "government";
+export type ContactStatus = "active" | "inactive" | "prospective";
+export type ActivityType = "call" | "email" | "meeting" | "note" | "task";
 
-export type ActivityType = "call" | "email" | "meeting" | "note" | "follow_up";
-
-export type LeadSource =
-  | "website"
-  | "whatsapp"
-  | "referido"
-  | "redes_sociales"
-  | "llamada_fria"
-  | "email"
-  | "formulario"
-  | "evento"
-  | "import"
-  | "webhook"
-  | "otro";
+export interface User {
+  id: string;
+  email: string;
+  name: string | null;
+  role: Role;
+  status: UserStatus;
+  createdAt: Date;
+}
 
 export interface Contact {
   id: string;
   name: string;
+  organization: string | null;
+  roleTitle: string | null;
+  category: ContactCategory;
   email: string | null;
   phone: string | null;
-  company: string | null;
-  source: LeadSource;
-  temperature: Temperature;
-  score: number;
+  status: ContactStatus;
+  website: string | null;
+  address: string | null;
+  tags: string[];
   notes: string | null;
+  ownerId: string;
   createdAt: Date;
   updatedAt: Date;
-}
-
-export interface Deal {
-  id: string;
-  title: string;
-  value: number; // in cents
-  stageId: string;
-  contactId: string;
-  expectedClose: Date | null;
-  probability: number; // 0-100
-  notes: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export interface PipelineStage {
-  id: string;
-  name: string;
-  order: number;
-  color: string;
-  isWon: boolean;
-  isLost: boolean;
 }
 
 export interface Activity {
@@ -56,56 +36,20 @@ export interface Activity {
   type: ActivityType;
   description: string;
   contactId: string;
-  dealId: string | null;
+  ownerId: string;
   scheduledAt: Date | null;
   completedAt: Date | null;
   createdAt: Date;
 }
 
-export interface CrmConfig {
-  business: {
-    type: string;
-    industry: string;
-    teamSize: string;
-  };
-  pipeline: {
-    stages: Array<{
-      name: string;
-      order: number;
-      color: string;
-      isWon: boolean;
-      isLost: boolean;
-    }>;
-  };
-  leadSources: string[];
-  preferences: {
-    language: "es" | "en";
-    theme: "light" | "dark" | "auto";
-  };
-}
-
-// API response types
-export interface DealWithContact extends Deal {
-  contact?: Contact;
-  stage?: PipelineStage;
-  contactName?: string | null;
-  contactTemperature?: string | null;
-}
-
-export interface ContactWithDeals extends Contact {
-  deals?: Deal[];
+export interface ContactWithActivities extends Contact {
   activities?: Activity[];
-}
-
-export interface PipelineColumn extends PipelineStage {
-  deals: DealWithContact[];
+  ownerName?: string | null;
 }
 
 export interface DashboardStats {
   totalContacts: number;
-  activeDeals: number;
-  totalPipelineValue: number;
-  wonDealsValue: number;
-  conversionRate: number;
-  hotLeads: number;
+  byCategory: Record<ContactCategory, number>;
+  upcomingFollowUps: number;
+  recentActivityCount: number;
 }
