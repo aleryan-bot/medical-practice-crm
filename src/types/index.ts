@@ -49,7 +49,9 @@ export interface ContactWithActivities extends Contact {
 
 export interface DashboardStats {
   totalContacts: number;
+  activeContacts: number;
+  prospectiveContacts: number;
+  openTasks: number;
   byCategory: Record<ContactCategory, number>;
-  upcomingFollowUps: number;
   recentActivityCount: number;
 }

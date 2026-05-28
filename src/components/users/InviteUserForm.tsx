@@ -70,7 +70,7 @@ export function InviteUserForm() {
         </div>
         <div className="space-y-2">
           <Label htmlFor="role">Role</Label>
-          <Select value={role} onValueChange={setRole}>
+          <Select value={role} onValueChange={(value) => setRole(value ?? "staff")}>
             <SelectTrigger id="role" className="w-full sm:w-32">
               <SelectValue />
             </SelectTrigger>

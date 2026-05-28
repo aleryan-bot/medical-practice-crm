@@ -14,9 +14,9 @@ import {
 interface UserRow {
   id: string;
   email: string;
-  name: string;
-  role: "admin" | "staff";
-  status: "invited" | "active";
+  name: string | null;
+  role: string;
+  status: string;
 }
 
 export function UsersTable({ users, currentUserId }: { users: UserRow[]; currentUserId: string }) {
@@ -61,7 +61,7 @@ export function UsersTable({ users, currentUserId }: { users: UserRow[]; current
             const isSelf = u.id === currentUserId;
             return (
               <TableRow key={u.id}>
-                <TableCell className="font-medium">{u.name}{isSelf && " (you)"}</TableCell>
+                <TableCell className="font-medium">{u.name || u.email}{isSelf && " (you)"}</TableCell>
                 <TableCell className="text-muted-foreground">{u.email}</TableCell>
                 <TableCell>
                   <Badge variant={u.role === "admin" ? "default" : "secondary"}>{u.role}</Badge>
@@ -81,7 +81,7 @@ export function UsersTable({ users, currentUserId }: { users: UserRow[]; current
                       >
                         Make {u.role === "admin" ? "staff" : "admin"}
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => remove(u.id, u.name)}>
+                      <Button size="sm" variant="ghost" onClick={() => remove(u.id, u.name || u.email)}>
                         Remove
                       </Button>
                     </div>

@@ -1,8 +1,7 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Briefcase, DollarSign, Flame } from "lucide-react";
-import { formatCurrency } from "@/lib/constants";
+import { Users, UserCheck, UserPlus, CheckSquare } from "lucide-react";
 import type { DashboardStats } from "@/types";
 
 interface KPICardsProps {
@@ -12,32 +11,32 @@ interface KPICardsProps {
 export function KPICards({ stats }: KPICardsProps) {
   const cards = [
     {
-      title: "Total Contactos",
+      title: "Total Contacts",
       value: stats.totalContacts.toString(),
       icon: Users,
       color: "text-blue-600",
       bgColor: "bg-blue-50",
     },
     {
-      title: "Deals Activos",
-      value: stats.activeDeals.toString(),
-      icon: Briefcase,
-      color: "text-purple-600",
-      bgColor: "bg-purple-50",
-    },
-    {
-      title: "Valor en Pipeline",
-      value: formatCurrency(stats.totalPipelineValue),
-      icon: DollarSign,
+      title: "Active",
+      value: stats.activeContacts.toString(),
+      icon: UserCheck,
       color: "text-green-600",
       bgColor: "bg-green-50",
     },
     {
-      title: "Leads Calientes",
-      value: stats.hotLeads.toString(),
-      icon: Flame,
-      color: "text-red-600",
-      bgColor: "bg-red-50",
+      title: "Prospective",
+      value: stats.prospectiveContacts.toString(),
+      icon: UserPlus,
+      color: "text-orange-600",
+      bgColor: "bg-orange-50",
+    },
+    {
+      title: "Open Tasks",
+      value: stats.openTasks.toString(),
+      icon: CheckSquare,
+      color: "text-purple-600",
+      bgColor: "bg-purple-50",
     },
   ];
 

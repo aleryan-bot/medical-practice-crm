@@ -1,7 +1,7 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Phone, Mail, Users, FileText, Clock } from "lucide-react";
+import { Phone, Mail, Users, FileText, CheckSquare } from "lucide-react";
 import { formatRelativeDate } from "@/lib/constants";
 
 interface ActivityItem {
@@ -9,7 +9,7 @@ interface ActivityItem {
   type: string;
   description: string;
   contactName: string | null;
-  createdAt: number | Date;
+  createdAt: string | Date;
 }
 
 const typeIcons: Record<string, typeof Phone> = {
@@ -17,7 +17,7 @@ const typeIcons: Record<string, typeof Phone> = {
   email: Mail,
   meeting: Users,
   note: FileText,
-  follow_up: Clock,
+  task: CheckSquare,
 };
 
 interface RecentActivityProps {
@@ -28,12 +28,12 @@ export function RecentActivity({ activities }: RecentActivityProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Actividad Reciente</CardTitle>
+        <CardTitle className="text-base">Recent Activity</CardTitle>
       </CardHeader>
       <CardContent>
         {activities.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center py-4">
-            No hay actividad reciente
+            No recent activity
           </p>
         ) : (
           <div className="space-y-4">

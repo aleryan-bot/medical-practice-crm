@@ -1,10 +1,9 @@
-import { NextRequest } from "next/server";
 import { db } from "@/db";
-import { contacts, deals, pipelineStages } from "@/db/schema";
-import { eq, desc, asc } from "drizzle-orm";
-import { formatDate, formatCurrency } from "@/lib/constants";
-import { SOURCE_LABELS } from "@/lib/constants";
-import type { LeadSource } from "@/types";
+import { contacts } from "@/db/schema";
+import { desc } from "drizzle-orm";
+import { formatDate, CATEGORY_CONFIG, STATUS_CONFIG } from "@/lib/constants";
+import { requireUser } from "@/lib/session";
+import type { ContactCategory, ContactStatus } from "@/types";
 
 function escapeCSV(value: string | null | undefined): string {
   if (value === null || value === undefined) return "";
@@ -21,107 +20,56 @@ function buildCSV(headers: string[], rows: string[][]): string {
   return [headerLine, ...dataLines].join("\n");
 }
 
-export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url);
-  const type = searchParams.get("type") || "contacts";
+export async function GET() {
+  try {
+    await requireUser();
+  } catch (response) {
+    return response as Response;
+  }
+
   const today = new Date().toISOString().split("T")[0];
 
-  if (type === "contacts") {
-    const allContacts = db
-      .select()
-      .from(contacts)
-      .orderBy(desc(contacts.createdAt))
-      .all();
+  const allContacts = await db
+    .select()
+    .from(contacts)
+    .orderBy(desc(contacts.createdAt));
 
-    const headers = [
-      "Nombre",
-      "Email",
-      "Telefono",
-      "Empresa",
-      "Fuente",
-      "Temperatura",
-      "Score",
-      "Notas",
-      "Fecha de creacion",
-    ];
+  const headers = [
+    "Name",
+    "Organization",
+    "Role / Title",
+    "Category",
+    "Status",
+    "Email",
+    "Phone",
+    "Website",
+    "Address",
+    "Tags",
+    "Notes",
+    "Date added",
+  ];
 
-    const rows = allContacts.map((c) => [
-      c.name,
-      c.email || "",
-      c.phone || "",
-      c.company || "",
-      SOURCE_LABELS[c.source as LeadSource] || c.source,
-      c.temperature === "hot"
-        ? "Caliente"
-        : c.temperature === "warm"
-          ? "Tibio"
-          : "Frio",
-      String(c.score),
-      c.notes || "",
-      formatDate(c.createdAt),
-    ]);
+  const rows = allContacts.map((c) => [
+    c.name,
+    c.organization || "",
+    c.roleTitle || "",
+    CATEGORY_CONFIG[c.category as ContactCategory]?.label || c.category,
+    STATUS_CONFIG[c.status as ContactStatus]?.label || c.status,
+    c.email || "",
+    c.phone || "",
+    c.website || "",
+    c.address || "",
+    (c.tags || []).join("; "),
+    c.notes || "",
+    formatDate(c.createdAt),
+  ]);
 
-    const csv = buildCSV(headers, rows);
+  const csv = buildCSV(headers, rows);
 
-    return new Response("\ufeff" + csv, {
-      headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="contactos-${today}.csv"`,
-      },
-    });
-  }
-
-  if (type === "deals") {
-    const allDeals = db
-      .select({
-        title: deals.title,
-        value: deals.value,
-        probability: deals.probability,
-        notes: deals.notes,
-        expectedClose: deals.expectedClose,
-        createdAt: deals.createdAt,
-        contactName: contacts.name,
-        stageName: pipelineStages.name,
-      })
-      .from(deals)
-      .leftJoin(contacts, eq(deals.contactId, contacts.id))
-      .leftJoin(pipelineStages, eq(deals.stageId, pipelineStages.id))
-      .orderBy(asc(pipelineStages.order))
-      .all();
-
-    const headers = [
-      "Titulo",
-      "Valor",
-      "Contacto",
-      "Etapa",
-      "Probabilidad",
-      "Cierre Estimado",
-      "Notas",
-      "Fecha de creacion",
-    ];
-
-    const rows = allDeals.map((d) => [
-      d.title,
-      formatCurrency(d.value),
-      d.contactName || "",
-      d.stageName || "",
-      `${d.probability}%`,
-      formatDate(d.expectedClose),
-      d.notes || "",
-      formatDate(d.createdAt),
-    ]);
-
-    const csv = buildCSV(headers, rows);
-
-    return new Response("\ufeff" + csv, {
-      headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="deals-${today}.csv"`,
-      },
-    });
-  }
-
-  return new Response("Tipo invalido. Use ?type=contacts o ?type=deals", {
-    status: 400,
+  return new Response("﻿" + csv, {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="contacts-${today}.csv"`,
+    },
   });
 }

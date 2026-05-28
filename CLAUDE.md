@@ -1,154 +1,115 @@
-# CLAUDE.md — Auto-CRM
+# CLAUDE.md — Medical Practice CRM
 
-> Este es un CRM completo y local que se personaliza a cada negocio.
-> Cuando un usuario abre este proyecto con Claude Code, tu trabajo es ayudarle a configurarlo,
-> usarlo, y expandirlo segun sus necesidades. Todo corre en su maquina — sin servicios externos.
+> A multi-user relationship manager for a medical practice. It tracks the practice's
+> external relationships — media, vendors, insurance, community partners, and
+> government/regulatory contacts — plus the team's activities with them.
+> **It does not store patient data.**
 
-## Inicio rapido para el usuario
+## What this app is
 
-Si es la primera vez que el usuario abre el proyecto, guialo con estos pasos:
+- **English UI**, web-deployed (Vercel + Supabase Postgres).
+- **Multi-user, invite-only.** An admin invites teammates by generating a shareable
+  link; the invitee sets their own password and signs in. There is no public sign-up
+  and no external email service.
+- **Roles:** `admin` (can manage the team) and `staff`. Every contact and activity has
+  an owner; users can only edit records they own.
 
-1. `npm install` — Instalar dependencias
-2. `npm run init:seed` — Inicializar base de datos con datos demo
-3. `npm run dev` — Iniciar servidor en http://localhost:3000
-4. Ejecutar `/setup` para personalizar el CRM a su negocio
-
-## Comandos
+## Commands
 
 ```bash
-npm run dev          # Servidor de desarrollo (http://localhost:3000)
-npm run build        # Build de produccion
-npm start            # Servidor de produccion
-npm run local        # Build + init + start (despliegue local en un comando)
-npm run init         # Inicializar base de datos
-npm run init:seed    # Inicializar + datos demo
-npm run seed         # Solo datos demo
+npm run dev          # Dev server (http://localhost:3000)
+npm run build        # Production build
+npm start            # Production server
 npm run lint         # ESLint
-npm run mcp          # Iniciar servidor MCP (para Claude Desktop/Web)
+npm run test         # Vitest (run once)
+npm run test:watch   # Vitest (watch mode)
+npm run db:generate  # Generate SQL migration from schema changes
+npm run db:migrate   # Apply migrations to the database
+npm run db:push      # Push schema directly (dev convenience)
+npm run create-admin # Create the first admin user (see below)
 ```
 
-## Comandos interactivos disponibles
+### Bootstrapping the first admin
 
-| Comando | Que hace |
-|---------|----------|
-| `/setup` | Personalizar CRM: pipeline, fuentes de leads, industria, idioma, tema |
-| `/add-lead` | Agregar un lead conversacionalmente — describe al prospecto y se crea automaticamente |
-| `/analyze-pipeline` | Analisis completo del pipeline con recomendaciones accionables |
-| `/daily-briefing` | Resumen ejecutivo del dia: follow-ups, deals calientes, prioridades |
-| `/import-contacts` | Importar contactos desde un archivo CSV |
-| `/customize` | Cambiar configuracion sin reiniciar todo |
-| `/connect` | Conectar CRM con Gmail, Calendar, Sheets, WhatsApp via MCP |
-| `/digest` | Enviar resumen diario por email (requiere Resend) |
+There is no public sign-up. Create the first admin from the CLI, then sign in:
 
-## Arquitectura
+```bash
+npm run create-admin -- --email=admin@practice.com --password=their-password --name="Their Name"
+```
 
-**Stack**: Next.js 16 (App Router) · React 19 · TypeScript (strict) · Tailwind CSS v4 · shadcn/ui · SQLite + Drizzle ORM · @dnd-kit (kanban)
+After that, the admin invites everyone else from the **Team** page in the app.
 
-**100% local**: SQLite como base de datos (archivo en `data/crm.db`). No requiere ningun servicio externo.
+## Architecture
 
-**Alias**: `@/*` → `./src/*`
+**Stack:** Next.js 16 (App Router) · React 19 · TypeScript (strict) · Tailwind CSS v4 ·
+shadcn/ui · PostgreSQL (Supabase) + Drizzle ORM · Auth.js v5 (`next-auth@beta`).
 
-### Directorios clave
+**Alias:** `@/*` → `./src/*`
 
-- `src/app/` — Paginas y API routes (App Router)
-- `src/components/` — Componentes React organizados por feature
-- `src/db/` — Schema Drizzle, cliente DB, seeder
-- `src/lib/` — Utilidades: claude.ts (AI), scoring.ts, constants.ts
-- `src/types/` — TypeScript types para entidades CRM
-- `.claude/commands/` — Comandos interactivos (los de la tabla arriba)
-- `mcp/` — Servidor MCP para integracion con Claude Desktop/Web
-- `scripts/` — Scripts de inicializacion y utilidades
+### Key directories
 
-### Modelo de datos
+- `src/app/(app)/` — Authenticated pages (dashboard, contacts, activities, settings, team). Wrapped by the app shell layout (sidebar + header).
+- `src/app/login/`, `src/app/invite/accept/` — Unauthenticated pages, rendered without the app shell.
+- `src/app/api/` — Route handlers.
+- `src/components/` — React components organized by feature.
+- `src/db/` — Drizzle schema and Postgres client.
+- `src/lib/` — Auth helpers (`session.ts`, `permissions.ts`, `password.ts`, `invite.ts`), `constants.ts`, utils.
+- `src/types/` — TypeScript types for entities.
+- `scripts/create-admin.ts` — First-admin bootstrap script.
 
-- **Contacts**: Leads con temperatura (frio/tibio/caliente), score, fuente, historial
-- **Deals**: Oportunidades de venta con valor (en centavos), etapa, probabilidad
-- **Activities**: Interacciones (llamada/email/reunion/nota/follow-up) con fechas
-- **Pipeline Stages**: Etapas configurables del pipeline de ventas
-- **CRM Settings**: Configuracion key-value
+### Data model
 
-### API Routes
+- **users** — id, email, name, role (`admin`/`staff`), passwordHash, status (`invited`/`active`), invite token + expiry.
+- **contacts** — name, organization, roleTitle, category (`media`/`vendor`/`insurance`/`community`/`government`), email, phone, status (`active`/`inactive`/`prospective`), website, address, tags (text array), notes, ownerId.
+- **activities** — type (`call`/`email`/`meeting`/`note`/`task`), description, contactId (cascade delete), ownerId, scheduledAt, completedAt.
+- **crm_settings** — key/value.
 
-| Endpoint | Metodos | Descripcion |
+### API routes
+
+| Endpoint | Methods | Description |
 |----------|---------|-------------|
-| `/api/contacts` | GET, POST | Listar (con busqueda/filtro) y crear contactos |
-| `/api/contacts/[id]` | GET, PUT, DELETE | CRUD individual de contacto |
-| `/api/deals` | GET, POST | Listar y crear deals |
-| `/api/deals/[id]` | GET, PUT, DELETE | CRUD individual de deal |
-| `/api/activities` | GET, POST | Listar y registrar actividades |
-| `/api/activities/[id]` | PUT, DELETE | Completar o eliminar actividad |
-| `/api/pipeline` | GET, PUT | Pipeline completo; mover deals entre etapas |
-| `/api/classify` | POST | Clasificar lead (IA o reglas) |
-| `/api/followups` | GET | Follow-ups pendientes (vencidos, hoy, proximos) |
-| `/api/import` | POST | Importacion masiva de contactos |
-| `/api/webhook` | POST | Recibir leads de formularios externos (Typeform, Tally, etc.) |
-| `/api/export` | GET | Exportar contactos o deals como CSV (?type=contacts o deals) |
-| `/api/digest` | POST | Enviar resumen diario por email (requiere RESEND_API_KEY) |
+| `/api/contacts` | GET, POST | List (search/filter) and create contacts |
+| `/api/contacts/[id]` | GET, PUT, DELETE | Single contact (owner-only edits) |
+| `/api/activities` | GET, POST | List and log activities |
+| `/api/activities/[id]` | PUT, DELETE | Update/complete or delete an activity (owner-only) |
+| `/api/users` | GET, POST | (admin) List users; create/re-invite a user and get an invite link |
+| `/api/users/[id]` | PATCH, DELETE | (admin) Change role / remove a user |
+| `/api/invite/accept` | POST | Set a password for a valid invite token |
+| `/api/export` | GET | Export contacts as CSV |
+| `/api/import` | POST | Bulk-import contacts |
 
-## Configuracion del negocio
+## Auth model
 
-El archivo `crm-config.json` (raiz del proyecto) tiene la configuracion personalizada.
-Se genera con `/setup` y se modifica con `/customize`.
+- **Auth.js v5** Credentials provider, JWT sessions. Role and status are re-read from the
+  DB per request so changes take effect immediately.
+- Server helpers in `src/lib/session.ts`: `getActor()` (nullable), `requireUser()`
+  (throws a 401 `Response`), `requireAdmin()` (throws 403). In route handlers, wrap these
+  in `try/catch` and `return res as Response`.
+- Ownership checks live in `src/lib/permissions.ts` (`canEditRecord`).
+- Passwords hashed with bcryptjs (12 rounds). Invite tokens are single-use, 7-day,
+  64-hex-char.
 
-El archivo en `public/crm-config.json` es la copia por defecto (template).
+## Code conventions
 
-## Reglas de codigo
+- **UI language:** English.
+- **Icons:** Lucide React only — no emoji.
+- **Dates:** stored as Postgres `timestamp`; format with helpers in `constants.ts`.
+- **Forms:** react-hook-form + zod.
+- **Styling:** Tailwind CSS v4 (configured via CSS, no `tailwind.config.ts`).
+- **Drizzle queries are async:** `await db.select()...`, destructure `[row]`, use `.returning()` on writes.
 
-- **Idioma UI**: Espanol por defecto. Soporte bilingue con `const t = { en: {...}, es: {...} }`
-- **Max ~300 lineas por componente**. Dividir si crece mas
-- **No emojis como iconos** — usar Lucide React (SVG)
-- **Valores monetarios**: Centavos (integer). Usar `formatCurrency()` para mostrar
-- **Fechas**: `date-fns` para formateo. SQLite almacena como integer timestamps
-- **Forms**: react-hook-form + zod
-- **Drag & drop**: @dnd-kit (NO react-beautiful-dnd)
-- **Estilos**: Tailwind CSS v4 (config via CSS, no tailwind.config.ts)
+## Environment variables
 
-## Modos de IA
+- `DATABASE_URL` — Supabase/Postgres connection string. Use the transaction-mode pooler
+  URL on Vercel; the client sets `{ prepare: false }` accordingly.
+- `AUTH_SECRET` — session signing secret (`openssl rand -base64 32`).
 
-1. **Terminal Mode** (default, sin API key): Toda la IA via tus comandos de Claude Code.
-   El usuario describe lo que necesita, tu lees/escribes datos via `curl` a los API routes.
+See `.env.example`. Never commit `.env.local` or real secrets.
 
-2. **API Mode** (opcional): Si el usuario pone `ANTHROPIC_API_KEY` en `.env.local`,
-   la web tiene clasificacion automatica de leads inline.
+## Deployment
 
-3. **MCP Mode**: El usuario puede conectar Claude Desktop/Web al CRM via el servidor MCP.
-   Config: `npm run mcp` o agregar a `claude_desktop_config.json`.
-
-**Sin API key, el CRM funciona 100%.** La IA es un extra, no un requisito.
-
-## Despliegue
-
-### Local (desarrollo)
-```bash
-npm run dev
-```
-
-### Local (produccion)
-```bash
-npm run local  # build + init + start en puerto 3000
-```
-
-### Docker
-```bash
-docker compose up -d  # Corre en puerto 3000, datos persisten en ./data/
-```
-
-### MCP (Claude Desktop/Web)
-Agregar a `~/.claude/claude_desktop_config.json`:
-```json
-{
-  "mcpServers": {
-    "auto-crm": {
-      "command": "npx",
-      "args": ["tsx", "/ruta/al/proyecto/mcp/crm-server.ts"]
-    }
-  }
-}
-```
-
-## Variables de entorno
-
-- `ANTHROPIC_API_KEY` — Opcional. Para IA en la interfaz web (clasificacion de leads)
-- `RESEND_API_KEY` — Opcional. Para enviar digest diario por email (resend.com, gratis)
-- `DIGEST_EMAIL` — Opcional. Email donde recibir el digest
-- `DIGEST_FROM` — Opcional. Email remitente del digest (default: onboarding@resend.dev)
+1. Create a Supabase project; copy the Postgres connection string.
+2. Set `DATABASE_URL` and `AUTH_SECRET` locally, then run `npm run db:migrate`.
+3. Deploy to Vercel; set the same env vars in the Vercel project settings.
+4. Run `npm run create-admin` (locally, against the production `DATABASE_URL`) to create
+   the first admin, then sign in and invite the team.

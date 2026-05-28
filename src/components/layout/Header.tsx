@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Search, Bell, Menu } from "lucide-react";
+import { Search, Menu } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { MobileNav } from "./MobileNav";
+import { UserMenu } from "./UserMenu";
 
 export function Header() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -27,7 +28,7 @@ export function Header() {
         <div className="relative w-full max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Buscar contactos, deals..."
+            placeholder="Search contacts..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-9 bg-muted/50"
@@ -35,9 +36,7 @@ export function Header() {
         </div>
       </div>
 
-      <Button variant="ghost" size="icon" className="relative cursor-pointer">
-        <Bell className="h-5 w-5" />
-      </Button>
+      <UserMenu />
     </header>
   );
 }
