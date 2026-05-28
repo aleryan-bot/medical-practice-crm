@@ -22,14 +22,19 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { CATEGORY_CONFIG, STATUS_CONFIG, CATEGORIES, STATUSES } from "@/lib/constants";
 
 const contactSchema = z.object({
-  name: z.string().min(1, "El nombre es requerido"),
-  email: z.string().email("Email invalido").or(z.literal("")),
+  name: z.string().min(1, "Name is required"),
+  organization: z.string(),
+  roleTitle: z.string(),
+  category: z.enum(["media", "vendor", "insurance", "community", "government"]),
+  email: z.string().email("Invalid email").or(z.literal("")),
   phone: z.string(),
-  company: z.string(),
-  source: z.string(),
-  temperature: z.enum(["cold", "warm", "hot"]),
+  status: z.enum(["active", "inactive", "prospective"]),
+  website: z.string(),
+  address: z.string(),
+  tags: z.string(),
   notes: z.string(),
 });
 
@@ -38,12 +43,15 @@ type ContactFormData = z.infer<typeof contactSchema>;
 interface ContactFormProps {
   open: boolean;
   onClose: () => void;
-  initialData?: Partial<ContactFormData> & { id?: string };
+  initialData?: (Partial<Omit<ContactFormData, "tags">> & { id?: string; tags?: string[] | string });
 }
 
 export function ContactForm({ open, onClose, initialData }: ContactFormProps) {
   const router = useRouter();
   const isEditing = !!initialData?.id;
+  const initialTags = Array.isArray(initialData?.tags)
+    ? initialData.tags.join(", ")
+    : initialData?.tags || "";
 
   const {
     register,
@@ -56,131 +64,132 @@ export function ContactForm({ open, onClose, initialData }: ContactFormProps) {
     resolver: zodResolver(contactSchema),
     defaultValues: {
       name: initialData?.name || "",
+      organization: initialData?.organization || "",
+      roleTitle: initialData?.roleTitle || "",
+      category: initialData?.category || "vendor",
       email: initialData?.email || "",
       phone: initialData?.phone || "",
-      company: initialData?.company || "",
-      source: initialData?.source || "otro",
-      temperature: initialData?.temperature || "cold",
+      status: initialData?.status || "active",
+      website: initialData?.website || "",
+      address: initialData?.address || "",
+      tags: initialTags,
       notes: initialData?.notes || "",
     },
   });
 
   const onSubmit = async (data: ContactFormData) => {
     try {
-      const url = isEditing
-        ? `/api/contacts/${initialData!.id}`
-        : "/api/contacts";
+      const url = isEditing ? `/api/contacts/${initialData!.id}` : "/api/contacts";
       const method = isEditing ? "PUT" : "POST";
+      const payload = {
+        ...data,
+        tags: data.tags.split(",").map((t) => t.trim()).filter(Boolean),
+      };
 
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify(payload),
       });
 
-      if (!res.ok) throw new Error("Error al guardar");
+      if (!res.ok) throw new Error("Failed to save");
 
-      toast.success(
-        isEditing ? "Contacto actualizado" : "Contacto creado"
-      );
+      toast.success(isEditing ? "Contact updated" : "Contact created");
       reset();
       onClose();
       router.refresh();
     } catch {
-      toast.error("Error al guardar el contacto");
+      toast.error("Could not save the contact");
     }
   };
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>
-            {isEditing ? "Editar Contacto" : "Nuevo Contacto"}
-          </DialogTitle>
+          <DialogTitle>{isEditing ? "Edit Contact" : "New Contact"}</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="name">Nombre *</Label>
-            <Input id="name" {...register("name")} placeholder="Nombre completo" />
-            {errors.name && (
-              <p className="text-xs text-destructive">{errors.name.message}</p>
-            )}
+            <Label htmlFor="name">Name *</Label>
+            <Input id="name" {...register("name")} placeholder="Full name" />
+            {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="organization">Organization</Label>
+              <Input id="organization" {...register("organization")} placeholder="Company / org" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="roleTitle">Role / Title</Label>
+              <Input id="roleTitle" {...register("roleTitle")} placeholder="e.g. Account Manager" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label>Category</Label>
+              <Select value={watch("category")} onValueChange={(v) => v && setValue("category", v as ContactFormData["category"])}>
+                <SelectTrigger className="cursor-pointer"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {CATEGORIES.map((c) => (
+                    <SelectItem key={c} value={c}>{CATEGORY_CONFIG[c].label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Status</Label>
+              <Select value={watch("status")} onValueChange={(v) => v && setValue("status", v as ContactFormData["status"])}>
+                <SelectTrigger className="cursor-pointer"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {STATUSES.map((s) => (
+                    <SelectItem key={s} value={s}>{STATUS_CONFIG[s].label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" {...register("email")} placeholder="correo@ejemplo.com" />
+              <Input id="email" type="email" {...register("email")} placeholder="name@example.com" />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="phone">Telefono</Label>
-              <Input id="phone" {...register("phone")} placeholder="+52 55 1234 5678" />
+              <Label htmlFor="phone">Phone</Label>
+              <Input id="phone" {...register("phone")} placeholder="(555) 123-4567" />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="company">Empresa</Label>
-            <Input id="company" {...register("company")} placeholder="Nombre de la empresa" />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label>Fuente</Label>
-              <Select
-                value={watch("source")}
-                onValueChange={(v) => v && setValue("source", v)}
-              >
-                <SelectTrigger className="cursor-pointer">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="website">Sitio web</SelectItem>
-                  <SelectItem value="whatsapp">WhatsApp</SelectItem>
-                  <SelectItem value="referido">Referido</SelectItem>
-                  <SelectItem value="redes_sociales">Redes sociales</SelectItem>
-                  <SelectItem value="llamada_fria">Llamada fria</SelectItem>
-                  <SelectItem value="email">Email</SelectItem>
-                  <SelectItem value="formulario">Formulario</SelectItem>
-                  <SelectItem value="evento">Evento</SelectItem>
-                  <SelectItem value="import">Importado</SelectItem>
-                  <SelectItem value="webhook">Webhook</SelectItem>
-                  <SelectItem value="otro">Otro</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Temperatura</Label>
-              <Select
-                value={watch("temperature")}
-                onValueChange={(v) =>
-                  v && setValue("temperature", v as "cold" | "warm" | "hot")
-                }
-              >
-                <SelectTrigger className="cursor-pointer">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="cold">Frio</SelectItem>
-                  <SelectItem value="warm">Tibio</SelectItem>
-                  <SelectItem value="hot">Caliente</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            <Label htmlFor="website">Website</Label>
+            <Input id="website" {...register("website")} placeholder="https://" />
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="notes">Notas</Label>
-            <Textarea id="notes" {...register("notes")} placeholder="Notas sobre el contacto..." rows={3} />
+            <Label htmlFor="address">Address</Label>
+            <Input id="address" {...register("address")} placeholder="Street, city, state" />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="tags">Tags</Label>
+            <Input id="tags" {...register("tags")} placeholder="Comma separated, e.g. preferred, local" />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="notes">Notes</Label>
+            <Textarea id="notes" {...register("notes")} placeholder="Notes about this contact..." rows={3} />
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={onClose} className="cursor-pointer">
-              Cancelar
+              Cancel
             </Button>
             <Button type="submit" disabled={isSubmitting} className="cursor-pointer">
-              {isSubmitting ? "Guardando..." : isEditing ? "Actualizar" : "Crear"}
+              {isSubmitting ? "Saving..." : isEditing ? "Update" : "Create"}
             </Button>
           </div>
         </form>

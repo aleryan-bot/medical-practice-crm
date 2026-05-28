@@ -23,12 +23,12 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { ACTIVITY_TYPE_CONFIG, ACTIVITY_TYPES } from "@/lib/constants";
 
 const activitySchema = z.object({
-  type: z.enum(["call", "email", "meeting", "note", "follow_up"]),
-  description: z.string().min(1, "La descripcion es requerida"),
-  contactId: z.string().min(1, "El contacto es requerido"),
-  dealId: z.string(),
+  type: z.enum(["call", "email", "meeting", "note", "task"]),
+  description: z.string().min(1, "Description is required"),
+  contactId: z.string().min(1, "Contact is required"),
   scheduledAt: z.string(),
 });
 
@@ -38,15 +38,9 @@ interface ActivityFormProps {
   open: boolean;
   onClose: () => void;
   preselectedContactId?: string;
-  preselectedDealId?: string;
 }
 
-export function ActivityForm({
-  open,
-  onClose,
-  preselectedContactId,
-  preselectedDealId,
-}: ActivityFormProps) {
+export function ActivityForm({ open, onClose, preselectedContactId }: ActivityFormProps) {
   const router = useRouter();
   const [contactsList, setContacts] = useState<Array<{ id: string; name: string }>>([]);
 
@@ -71,7 +65,6 @@ export function ActivityForm({
       type: "note",
       description: "",
       contactId: preselectedContactId || "",
-      dealId: preselectedDealId || "",
       scheduledAt: "",
     },
   });
@@ -85,19 +78,18 @@ export function ActivityForm({
           type: data.type,
           description: data.description,
           contactId: data.contactId,
-          dealId: data.dealId || null,
           scheduledAt: data.scheduledAt || null,
         }),
       });
 
-      if (!res.ok) throw new Error("Error al crear actividad");
+      if (!res.ok) throw new Error("Failed to create activity");
 
-      toast.success("Actividad registrada");
+      toast.success("Activity logged");
       reset();
       onClose();
       router.refresh();
     } catch {
-      toast.error("Error al registrar la actividad");
+      toast.error("Could not log the activity");
     }
   };
 
@@ -105,94 +97,61 @@ export function ActivityForm({
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Registrar Actividad</DialogTitle>
+          <DialogTitle>Log Activity</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
-            <Label>Tipo</Label>
-            <Select
-              value={watch("type")}
-              onValueChange={(v) =>
-                v && setValue("type", v as ActivityFormData["type"])
-              }
-            >
-              <SelectTrigger className="cursor-pointer">
-                <SelectValue />
-              </SelectTrigger>
+            <Label>Type</Label>
+            <Select value={watch("type")} onValueChange={(v) => v && setValue("type", v as ActivityFormData["type"])}>
+              <SelectTrigger className="cursor-pointer"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="call">Llamada</SelectItem>
-                <SelectItem value="email">Email</SelectItem>
-                <SelectItem value="meeting">Reunion</SelectItem>
-                <SelectItem value="note">Nota</SelectItem>
-                <SelectItem value="follow_up">Seguimiento</SelectItem>
+                {ACTIVITY_TYPES.map((t) => (
+                  <SelectItem key={t} value={t}>{ACTIVITY_TYPE_CONFIG[t].label}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="activity-desc">Descripcion *</Label>
+            <Label htmlFor="activity-desc">Description *</Label>
             <Textarea
               id="activity-desc"
               {...register("description")}
-              placeholder="Que sucedio o que necesitas hacer?"
+              placeholder="What happened, or what needs to be done?"
               rows={3}
             />
-            {errors.description && (
-              <p className="text-xs text-destructive">
-                {errors.description.message}
-              </p>
-            )}
+            {errors.description && <p className="text-xs text-destructive">{errors.description.message}</p>}
           </div>
 
           {!preselectedContactId && (
             <div className="space-y-2">
-              <Label>Contacto *</Label>
-              <Select
-                value={watch("contactId")}
-                onValueChange={(v) => v && setValue("contactId", v)}
-              >
-                <SelectTrigger className="cursor-pointer">
-                  <SelectValue placeholder="Seleccionar contacto" />
-                </SelectTrigger>
+              <Label>Contact *</Label>
+              <Select value={watch("contactId")} onValueChange={(v) => v && setValue("contactId", v)}>
+                <SelectTrigger className="cursor-pointer"><SelectValue placeholder="Select contact" /></SelectTrigger>
                 <SelectContent>
                   {contactsList.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                    </SelectItem>
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              {errors.contactId && (
-                <p className="text-xs text-destructive">
-                  {errors.contactId.message}
-                </p>
-              )}
+              {errors.contactId && <p className="text-xs text-destructive">{errors.contactId.message}</p>}
             </div>
           )}
 
-          {watch("type") === "follow_up" && (
+          {watch("type") === "task" && (
             <div className="space-y-2">
-              <Label>Fecha programada</Label>
+              <Label>Due date</Label>
               <Input type="datetime-local" {...register("scheduledAt")} />
             </div>
           )}
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              className="cursor-pointer"
-            >
-              Cancelar
+            <Button type="button" variant="outline" onClick={onClose} className="cursor-pointer">
+              Cancel
             </Button>
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="cursor-pointer"
-            >
-              {isSubmitting ? "Guardando..." : "Registrar"}
+            <Button type="submit" disabled={isSubmitting} className="cursor-pointer">
+              {isSubmitting ? "Saving..." : "Log"}
             </Button>
           </div>
         </form>

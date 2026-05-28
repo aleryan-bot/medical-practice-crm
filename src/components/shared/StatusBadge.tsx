@@ -1,16 +1,18 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
-import type { Temperature } from "@/types";
-import { TEMPERATURE_CONFIG } from "@/lib/constants";
+import type { ContactCategory, ContactStatus } from "@/types";
+import { CATEGORY_CONFIG, STATUS_CONFIG } from "@/lib/constants";
 
 interface StatusBadgeProps {
-  temperature: Temperature;
+  category?: ContactCategory;
+  status?: ContactStatus;
   size?: "sm" | "md";
 }
 
-export function StatusBadge({ temperature, size = "md" }: StatusBadgeProps) {
-  const config = TEMPERATURE_CONFIG[temperature];
+export function StatusBadge({ category, status, size = "md" }: StatusBadgeProps) {
+  const config = category ? CATEGORY_CONFIG[category] : status ? STATUS_CONFIG[status] : null;
+  if (!config) return null;
 
   return (
     <Badge

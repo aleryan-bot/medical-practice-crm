@@ -1,76 +1,59 @@
-import type { Temperature, LeadSource, ActivityType } from "@/types";
+import type { ContactCategory, ContactStatus, ActivityType } from "@/types";
 
-export const TEMPERATURE_CONFIG: Record<
-  Temperature,
+export const CATEGORY_CONFIG: Record<
+  ContactCategory,
   { label: string; color: string; bgColor: string }
 > = {
-  cold: { label: "Frio", color: "#64748b", bgColor: "#f1f5f9" },
-  warm: { label: "Tibio", color: "#ea580c", bgColor: "#fff7ed" },
-  hot: { label: "Caliente", color: "#dc2626", bgColor: "#fef2f2" },
+  media: { label: "Media", color: "#7c3aed", bgColor: "#f5f3ff" },
+  vendor: { label: "Vendor / Supplier", color: "#0891b2", bgColor: "#ecfeff" },
+  insurance: { label: "Insurance", color: "#2563eb", bgColor: "#eff6ff" },
+  community: { label: "Community Partner", color: "#16a34a", bgColor: "#f0fdf4" },
+  government: { label: "Government / Regulatory", color: "#b45309", bgColor: "#fffbeb" },
 };
 
-export const SOURCE_LABELS: Record<LeadSource, string> = {
-  website: "Sitio web",
-  whatsapp: "WhatsApp",
-  referido: "Referido",
-  redes_sociales: "Redes sociales",
-  llamada_fria: "Llamada fria",
-  email: "Email",
-  formulario: "Formulario",
-  evento: "Evento",
-  import: "Importado",
-  webhook: "Webhook",
-  otro: "Otro",
+export const STATUS_CONFIG: Record<
+  ContactStatus,
+  { label: string; color: string; bgColor: string }
+> = {
+  active: { label: "Active", color: "#16a34a", bgColor: "#f0fdf4" },
+  inactive: { label: "Inactive", color: "#64748b", bgColor: "#f1f5f9" },
+  prospective: { label: "Prospective", color: "#ea580c", bgColor: "#fff7ed" },
 };
 
 export const ACTIVITY_TYPE_CONFIG: Record<
   ActivityType,
   { label: string; icon: string }
 > = {
-  call: { label: "Llamada", icon: "Phone" },
+  call: { label: "Call", icon: "Phone" },
   email: { label: "Email", icon: "Mail" },
-  meeting: { label: "Reunion", icon: "Users" },
-  note: { label: "Nota", icon: "FileText" },
-  follow_up: { label: "Seguimiento", icon: "Clock" },
+  meeting: { label: "Meeting", icon: "Users" },
+  note: { label: "Note", icon: "FileText" },
+  task: { label: "Task", icon: "CheckSquare" },
 };
 
-export function formatCurrency(cents: number): string {
-  return new Intl.NumberFormat("es-MX", {
-    style: "currency",
-    currency: "MXN",
-  }).format(cents / 100);
-}
+export const CATEGORIES = Object.keys(CATEGORY_CONFIG) as ContactCategory[];
+export const STATUSES = Object.keys(STATUS_CONFIG) as ContactStatus[];
+export const ACTIVITY_TYPES = Object.keys(ACTIVITY_TYPE_CONFIG) as ActivityType[];
 
-export function cleanPhoneForWhatsApp(phone: string): string {
-  // "+52 55 1234 5678" → "525512345678"
-  return phone.replace(/[\s\-\(\)]/g, "").replace(/^\+/, "");
-}
-
-function toDate(date: Date | number): Date {
-  if (date instanceof Date) return date;
-  // If number is less than 1e12, it's in seconds; otherwise milliseconds
-  return new Date(date < 1e12 ? date * 1000 : date);
-}
-
-export function formatDate(date: Date | number | null): string {
+export function formatDate(date: Date | string | null): string {
   if (!date) return "-";
-  const d = toDate(date);
-  return new Intl.DateTimeFormat("es-MX", {
+  const d = date instanceof Date ? date : new Date(date);
+  return new Intl.DateTimeFormat("en-US", {
     day: "numeric",
     month: "short",
     year: "numeric",
   }).format(d);
 }
 
-export function formatRelativeDate(date: Date | number): string {
-  const d = toDate(date);
+export function formatRelativeDate(date: Date | string): string {
+  const d = date instanceof Date ? date : new Date(date);
   const now = new Date();
   const diffMs = now.getTime() - d.getTime();
   const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
-  if (diffDays === 0) return "Hoy";
-  if (diffDays === 1) return "Ayer";
-  if (diffDays < 7) return `Hace ${diffDays} dias`;
-  if (diffDays < 30) return `Hace ${Math.floor(diffDays / 7)} semanas`;
+  if (diffDays === 0) return "Today";
+  if (diffDays === 1) return "Yesterday";
+  if (diffDays < 7) return `${diffDays} days ago`;
+  if (diffDays < 30) return `${Math.floor(diffDays / 7)} weeks ago`;
   return formatDate(date);
 }

@@ -1,20 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
+import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { activities, contacts } from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { requireUser } from "@/lib/session";
+import { ACTIVITY_TYPES } from "@/lib/constants";
 
 export async function GET(request: NextRequest) {
+  try {
+    await requireUser();
+  } catch (res) {
+    return res as Response;
+  }
   const { searchParams } = new URL(request.url);
   const contactId = searchParams.get("contactId");
-  const dealId = searchParams.get("dealId");
 
-  let query = db
+  const base = db
     .select({
       id: activities.id,
       type: activities.type,
       description: activities.description,
       contactId: activities.contactId,
-      dealId: activities.dealId,
+      ownerId: activities.ownerId,
       scheduledAt: activities.scheduledAt,
       completedAt: activities.completedAt,
       createdAt: activities.createdAt,
@@ -23,55 +29,50 @@ export async function GET(request: NextRequest) {
     .from(activities)
     .leftJoin(contacts, eq(activities.contactId, contacts.id));
 
-  if (contactId) {
-    query = query.where(eq(activities.contactId, contactId)) as typeof query;
-  }
+  const results = contactId
+    ? await base.where(eq(activities.contactId, contactId)).orderBy(desc(activities.createdAt))
+    : await base.orderBy(desc(activities.createdAt));
 
-  if (dealId) {
-    query = query.where(eq(activities.dealId, dealId)) as typeof query;
-  }
-
-  const results = query.orderBy(desc(activities.createdAt)).all();
   return NextResponse.json(results);
 }
 
 export async function POST(request: NextRequest) {
+  let actor;
+  try {
+    actor = await requireUser();
+  } catch (res) {
+    return res as Response;
+  }
   let body;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "JSON invalido" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
-  const { type, description, contactId, dealId, scheduledAt } = body;
+  const type = String(body.type || "");
+  const description = String(body.description || "").trim();
+  const contactId = String(body.contactId || "");
 
-  if (!type || !description || !contactId) {
-    return NextResponse.json(
-      { error: "Tipo, descripcion y contacto son requeridos" },
-      { status: 400 }
-    );
+  if (!ACTIVITY_TYPES.includes(type as never) || !description || !contactId) {
+    return NextResponse.json({ error: "Type, description, and contact are required." }, { status: 400 });
   }
 
-  try {
-    const result = db
-      .insert(activities)
-      .values({
-        type,
-        description,
-        contactId,
-        dealId: dealId || null,
-        scheduledAt: scheduledAt ? new Date(scheduledAt) : null,
-        completedAt: null,
-        createdAt: new Date(),
-      })
-      .returning()
-      .get();
-
-    return NextResponse.json(result, { status: 201 });
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : "Unknown";
-    return NextResponse.json(
-      { error: `Error al crear actividad: ${msg}` },
-      { status: 500 }
-    );
+  const [contact] = await db.select({ id: contacts.id }).from(contacts).where(eq(contacts.id, contactId));
+  if (!contact) {
+    return NextResponse.json({ error: "Contact not found." }, { status: 404 });
   }
+
+  const [created] = await db
+    .insert(activities)
+    .values({
+      type,
+      description,
+      contactId,
+      ownerId: actor.id,
+      scheduledAt: body.scheduledAt ? new Date(body.scheduledAt) : null,
+      completedAt: null,
+    })
+    .returning();
+
+  return NextResponse.json(created, { status: 201 });
 }

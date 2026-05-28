@@ -34,14 +34,14 @@ export default function ContactsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Contactos</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Contacts</h1>
           <p className="text-muted-foreground">
-            Gestiona tus leads y prospectos
+            Manage your clinic relationships
           </p>
         </div>
         <Button onClick={() => setShowForm(true)} className="cursor-pointer">
           <Plus className="h-4 w-4 mr-2" />
-          Nuevo Contacto
+          New Contact
         </Button>
       </div>
 

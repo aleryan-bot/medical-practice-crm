@@ -15,65 +15,58 @@ import {
   Building2,
   Calendar,
   FileText,
-  Clock,
+  Globe,
+  MapPin,
+  Briefcase,
   Users,
+  Clock,
+  CheckSquare,
   Pencil,
   Trash2,
   Plus,
-  MessageCircle,
   Copy,
   Check,
 } from "lucide-react";
-import { formatCurrency, formatDate, formatRelativeDate, cleanPhoneForWhatsApp } from "@/lib/constants";
-import { ACTIVITY_TYPE_CONFIG, SOURCE_LABELS } from "@/lib/constants";
+import { formatDate, formatRelativeDate, ACTIVITY_TYPE_CONFIG } from "@/lib/constants";
 import { toast } from "sonner";
-import type { Temperature, ActivityType, LeadSource } from "@/types";
+import type { ContactCategory, ContactStatus, ActivityType } from "@/types";
 
 const activityIcons: Record<string, typeof Phone> = {
   call: Phone,
   email: Mail,
   meeting: Users,
   note: FileText,
-  follow_up: Clock,
+  task: CheckSquare,
 };
 
 interface ContactDetailClientProps {
   contact: {
     id: string;
     name: string;
+    organization: string | null;
+    roleTitle: string | null;
+    category: ContactCategory;
     email: string | null;
     phone: string | null;
-    company: string | null;
-    source: string;
-    temperature: string;
-    score: number;
+    status: ContactStatus;
+    website: string | null;
+    address: string | null;
+    tags: string[];
     notes: string | null;
-    createdAt: number | Date;
+    ownerName?: string | null;
+    createdAt: string | Date;
   };
-  deals: Array<{
-    id: string;
-    title: string;
-    value: number;
-    probability: number;
-    stageName: string | null;
-    stageColor: string | null;
-    createdAt: number | Date;
-  }>;
   activities: Array<{
     id: string;
     type: string;
     description: string;
-    scheduledAt: number | Date | null;
-    completedAt: number | Date | null;
-    createdAt: number | Date;
+    scheduledAt: string | Date | null;
+    completedAt: string | Date | null;
+    createdAt: string | Date;
   }>;
 }
 
-export function ContactDetailClient({
-  contact,
-  deals,
-  activities,
-}: ContactDetailClientProps) {
+export function ContactDetailClient({ contact, activities }: ContactDetailClientProps) {
   const router = useRouter();
   const [showEditForm, setShowEditForm] = useState(false);
   const [showActivityForm, setShowActivityForm] = useState(false);
@@ -83,25 +76,22 @@ export function ContactDetailClient({
     try {
       await navigator.clipboard.writeText(value);
       setCopiedField(field);
-      toast.success("Copiado");
+      toast.success("Copied");
       setTimeout(() => setCopiedField(null), 2000);
     } catch {
-      toast.error("Error al copiar");
+      toast.error("Could not copy");
     }
   };
 
   const handleDelete = async () => {
-    if (!confirm("Estas seguro de eliminar este contacto? Esta accion no se puede deshacer.")) {
-      return;
-    }
-
+    if (!confirm("Delete this contact? This cannot be undone.")) return;
     try {
       const res = await fetch(`/api/contacts/${contact.id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Error al eliminar");
-      toast.success("Contacto eliminado");
+      if (!res.ok) throw new Error("Failed to delete");
+      toast.success("Contact deleted");
       router.push("/contacts");
     } catch {
-      toast.error("Error al eliminar el contacto");
+      toast.error("Could not delete the contact");
     }
   };
 
@@ -113,10 +103,10 @@ export function ContactDetailClient({
         body: JSON.stringify({ completedAt: new Date().toISOString() }),
       });
       if (!res.ok) throw new Error("Error");
-      toast.success("Actividad completada");
+      toast.success("Activity completed");
       router.refresh();
     } catch {
-      toast.error("Error al completar la actividad");
+      toast.error("Could not complete the activity");
     }
   };
 
@@ -128,29 +118,26 @@ export function ContactDetailClient({
           size="icon"
           onClick={() => router.push("/contacts")}
           className="cursor-pointer"
-          aria-label="Volver a contactos"
+          aria-label="Back to contacts"
         >
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div className="flex-1">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-bold">{contact.name}</h1>
-            <StatusBadge temperature={contact.temperature as Temperature} />
+            <StatusBadge category={contact.category} />
+            <StatusBadge status={contact.status} />
           </div>
-          <p className="text-muted-foreground">
-            Score: {contact.score}/100 &middot;{" "}
-            {SOURCE_LABELS[contact.source as LeadSource] || contact.source}
-          </p>
+          {(contact.roleTitle || contact.organization) && (
+            <p className="text-muted-foreground">
+              {[contact.roleTitle, contact.organization].filter(Boolean).join(" · ")}
+            </p>
+          )}
         </div>
         <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setShowEditForm(true)}
-            className="cursor-pointer"
-          >
+          <Button variant="outline" size="sm" onClick={() => setShowEditForm(true)} className="cursor-pointer">
             <Pencil className="h-4 w-4 mr-1" />
-            Editar
+            Edit
           </Button>
           <Button
             variant="outline"
@@ -159,16 +146,15 @@ export function ContactDetailClient({
             className="cursor-pointer text-destructive hover:text-destructive"
           >
             <Trash2 className="h-4 w-4 mr-1" />
-            Eliminar
+            Delete
           </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Contact info */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Informacion</CardTitle>
+            <CardTitle className="text-base">Information</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {contact.email && (
@@ -180,7 +166,7 @@ export function ContactDetailClient({
                 <button
                   onClick={() => handleCopy(contact.email!, "email")}
                   className="p-1 rounded hover:bg-muted cursor-pointer"
-                  title="Copiar email"
+                  title="Copy email"
                 >
                   {copiedField === "email" ? (
                     <Check className="h-3.5 w-3.5 text-green-600" />
@@ -193,116 +179,85 @@ export function ContactDetailClient({
             {contact.phone && (
               <div className="flex items-center gap-2 text-sm">
                 <Phone className="h-4 w-4 text-muted-foreground shrink-0" />
-                <span className="flex-1">{contact.phone}</span>
-                <div className="flex items-center gap-1">
-                  <a
-                    href={`https://wa.me/${cleanPhoneForWhatsApp(contact.phone)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="p-1 rounded hover:bg-green-50 cursor-pointer"
-                    title="Abrir WhatsApp"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5 text-green-600" />
-                  </a>
-                  <a
-                    href={`tel:${contact.phone}`}
-                    className="p-1 rounded hover:bg-blue-50 cursor-pointer"
-                    title="Llamar"
-                  >
-                    <Phone className="h-3.5 w-3.5 text-blue-600" />
-                  </a>
-                  <button
-                    onClick={() => handleCopy(contact.phone!, "phone")}
-                    className="p-1 rounded hover:bg-muted cursor-pointer"
-                    title="Copiar telefono"
-                  >
-                    {copiedField === "phone" ? (
-                      <Check className="h-3.5 w-3.5 text-green-600" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5 text-muted-foreground" />
-                    )}
-                  </button>
-                </div>
+                <a href={`tel:${contact.phone}`} className="flex-1 text-primary hover:underline">
+                  {contact.phone}
+                </a>
+                <button
+                  onClick={() => handleCopy(contact.phone!, "phone")}
+                  className="p-1 rounded hover:bg-muted cursor-pointer"
+                  title="Copy phone"
+                >
+                  {copiedField === "phone" ? (
+                    <Check className="h-3.5 w-3.5 text-green-600" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+                  )}
+                </button>
               </div>
             )}
-            {contact.company && (
+            {contact.organization && (
               <div className="flex items-center gap-2 text-sm">
                 <Building2 className="h-4 w-4 text-muted-foreground" />
-                <span>{contact.company}</span>
+                <span>{contact.organization}</span>
+              </div>
+            )}
+            {contact.roleTitle && (
+              <div className="flex items-center gap-2 text-sm">
+                <Briefcase className="h-4 w-4 text-muted-foreground" />
+                <span>{contact.roleTitle}</span>
+              </div>
+            )}
+            {contact.website && (
+              <div className="flex items-center gap-2 text-sm">
+                <Globe className="h-4 w-4 text-muted-foreground shrink-0" />
+                <a
+                  href={contact.website.startsWith("http") ? contact.website : `https://${contact.website}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary hover:underline flex-1 truncate"
+                >
+                  {contact.website}
+                </a>
+              </div>
+            )}
+            {contact.address && (
+              <div className="flex items-start gap-2 text-sm">
+                <MapPin className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                <span>{contact.address}</span>
               </div>
             )}
             <div className="flex items-center gap-2 text-sm">
               <Calendar className="h-4 w-4 text-muted-foreground" />
-              <span>Creado {formatDate(contact.createdAt)}</span>
+              <span>Added {formatDate(contact.createdAt)}</span>
+              {contact.ownerName && <span className="text-muted-foreground">· by {contact.ownerName}</span>}
             </div>
-            {contact.notes && (
-              <div className="pt-2 border-t">
-                <p className="text-sm text-muted-foreground">{contact.notes}</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Deals */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              Deals ({deals.length})
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {deals.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Sin deals</p>
-            ) : (
-              <div className="space-y-3">
-                {deals.map((deal) => (
-                  <div
-                    key={deal.id}
-                    className="p-3 rounded-lg border cursor-pointer hover:bg-muted/50"
-                    onClick={() => router.push(`/deals/${deal.id}`)}
-                  >
-                    <p className="text-sm font-medium">{deal.title}</p>
-                    <div className="flex items-center justify-between mt-1">
-                      <span className="text-sm font-semibold text-primary">
-                        {formatCurrency(deal.value)}
-                      </span>
-                      <Badge
-                        variant="outline"
-                        style={{
-                          borderColor: deal.stageColor || undefined,
-                          color: deal.stageColor || undefined,
-                        }}
-                      >
-                        {deal.stageName}
-                      </Badge>
-                    </div>
-                  </div>
+            {contact.tags.length > 0 && (
+              <div className="flex flex-wrap gap-1 pt-1">
+                {contact.tags.map((tag) => (
+                  <Badge key={tag} variant="secondary" className="text-xs">{tag}</Badge>
                 ))}
               </div>
             )}
+            {contact.notes && (
+              <div className="pt-2 border-t">
+                <p className="text-sm text-muted-foreground whitespace-pre-wrap">{contact.notes}</p>
+              </div>
+            )}
           </CardContent>
         </Card>
 
-        {/* Activity timeline */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-base">
-              Actividades ({activities.length})
-            </CardTitle>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowActivityForm(true)}
-              className="cursor-pointer"
-            >
+            <CardTitle className="text-base">Activity ({activities.length})</CardTitle>
+            <Button variant="ghost" size="sm" onClick={() => setShowActivityForm(true)} className="cursor-pointer">
               <Plus className="h-4 w-4 mr-1" />
-              Registrar
+              Log
             </Button>
           </CardHeader>
           <CardContent>
             {activities.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Sin actividades. Registra una llamada, email o nota.
+                No activity yet. Log a call, email, meeting, or note.
               </p>
             ) : (
               <div className="space-y-4">
@@ -326,11 +281,12 @@ export function ContactDetailClient({
                               className="text-xs text-orange-600 border-orange-600 cursor-pointer"
                               onClick={() => handleCompleteActivity(activity.id)}
                             >
-                              Completar
+                              <Clock className="h-3 w-3 mr-1" />
+                              Mark done
                             </Badge>
                           )}
                         </div>
-                        <p className="text-sm mt-1">{activity.description}</p>
+                        <p className="text-sm mt-1 whitespace-pre-wrap">{activity.description}</p>
                         <p className="text-xs text-muted-foreground mt-0.5">
                           {formatRelativeDate(activity.createdAt)}
                         </p>
@@ -353,11 +309,15 @@ export function ContactDetailClient({
         initialData={{
           id: contact.id,
           name: contact.name,
+          organization: contact.organization || "",
+          roleTitle: contact.roleTitle || "",
+          category: contact.category,
           email: contact.email || "",
           phone: contact.phone || "",
-          company: contact.company || "",
-          source: contact.source,
-          temperature: contact.temperature as "cold" | "warm" | "hot",
+          status: contact.status,
+          website: contact.website || "",
+          address: contact.address || "",
+          tags: contact.tags,
           notes: contact.notes || "",
         }}
       />

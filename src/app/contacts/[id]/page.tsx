@@ -1,6 +1,6 @@
 import { db } from "@/db";
-import { contacts, deals, activities, pipelineStages } from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { contacts, activities, users } from "@/db/schema";
+import { asc, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { ContactDetailClient } from "@/components/contacts/ContactDetail";
 
@@ -13,36 +13,20 @@ export default async function ContactDetailPage({
 }) {
   const { id } = await params;
 
-  const contact = db.select().from(contacts).where(eq(contacts.id, id)).get();
+  const [contact] = await db.select().from(contacts).where(eq(contacts.id, id));
   if (!contact) notFound();
 
-  const contactDeals = db
-    .select({
-      id: deals.id,
-      title: deals.title,
-      value: deals.value,
-      stageId: deals.stageId,
-      probability: deals.probability,
-      createdAt: deals.createdAt,
-      stageName: pipelineStages.name,
-      stageColor: pipelineStages.color,
-    })
-    .from(deals)
-    .leftJoin(pipelineStages, eq(deals.stageId, pipelineStages.id))
-    .where(eq(deals.contactId, id))
-    .all();
+  const [owner] = await db.select({ name: users.name }).from(users).where(eq(users.id, contact.ownerId));
 
-  const contactActivities = db
+  const contactActivities = await db
     .select()
     .from(activities)
     .where(eq(activities.contactId, id))
-    .orderBy(desc(activities.createdAt))
-    .all();
+    .orderBy(asc(activities.createdAt));
 
   return (
     <ContactDetailClient
-      contact={contact as Parameters<typeof ContactDetailClient>[0]["contact"]}
-      deals={contactDeals as Parameters<typeof ContactDetailClient>[0]["deals"]}
+      contact={{ ...contact, ownerName: owner?.name ?? null } as Parameters<typeof ContactDetailClient>[0]["contact"]}
       activities={contactActivities as Parameters<typeof ContactDetailClient>[0]["activities"]}
     />
   );

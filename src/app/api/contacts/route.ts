@@ -1,80 +1,88 @@
 import { NextRequest, NextResponse } from "next/server";
+import { and, desc, eq, ilike, or, SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { contacts } from "@/db/schema";
-import { eq, like, or, desc } from "drizzle-orm";
+import { requireUser } from "@/lib/session";
+import { CATEGORIES, STATUSES } from "@/lib/constants";
 
 export async function GET(request: NextRequest) {
+  try {
+    await requireUser();
+  } catch (res) {
+    return res as Response;
+  }
   const { searchParams } = new URL(request.url);
   const search = searchParams.get("search");
-  const temperature = searchParams.get("temperature");
-  const source = searchParams.get("source");
+  const category = searchParams.get("category");
+  const status = searchParams.get("status");
 
-  let query = db.select().from(contacts);
-
+  const filters: SQL[] = [];
   if (search) {
-    query = query.where(
+    filters.push(
       or(
-        like(contacts.name, `%${search}%`),
-        like(contacts.email, `%${search}%`),
-        like(contacts.company, `%${search}%`)
-      )
-    ) as typeof query;
+        ilike(contacts.name, `%${search}%`),
+        ilike(contacts.email, `%${search}%`),
+        ilike(contacts.organization, `%${search}%`),
+      )!,
+    );
+  }
+  if (category && CATEGORIES.includes(category as never)) {
+    filters.push(eq(contacts.category, category));
+  }
+  if (status && STATUSES.includes(status as never)) {
+    filters.push(eq(contacts.status, status));
   }
 
-  if (temperature) {
-    query = query.where(eq(contacts.temperature, temperature)) as typeof query;
-  }
+  const results = await db
+    .select()
+    .from(contacts)
+    .where(filters.length ? and(...filters) : undefined)
+    .orderBy(desc(contacts.createdAt));
 
-  if (source) {
-    query = query.where(eq(contacts.source, source)) as typeof query;
-  }
-
-  const results = query.orderBy(desc(contacts.createdAt)).all();
   return NextResponse.json(results);
 }
 
 export async function POST(request: NextRequest) {
+  let actor;
+  try {
+    actor = await requireUser();
+  } catch (res) {
+    return res as Response;
+  }
   let body;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "JSON invalido" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  const { name, email, phone, company, source, temperature, score, notes } =
-    body;
-
+  const name = String(body.name || "").trim();
   if (!name) {
-    return NextResponse.json(
-      { error: "El nombre es requerido" },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: "Name is required." }, { status: 400 });
   }
+  const category = CATEGORIES.includes(body.category) ? body.category : "vendor";
+  const status = STATUSES.includes(body.status) ? body.status : "active";
+  const tags = Array.isArray(body.tags)
+    ? body.tags.map((t: unknown) => String(t).trim()).filter(Boolean)
+    : [];
 
-  try {
-    const now = new Date();
-    const result = db
-      .insert(contacts)
-      .values({
-        name,
-        email: email || null,
-        phone: phone || null,
-        company: company || null,
-        source: source || "otro",
-        temperature: temperature || "cold",
-        score: score || 0,
-        notes: notes || null,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .returning()
-      .get();
+  const [created] = await db
+    .insert(contacts)
+    .values({
+      name,
+      organization: body.organization || null,
+      roleTitle: body.roleTitle || null,
+      category,
+      email: body.email || null,
+      phone: body.phone || null,
+      status,
+      website: body.website || null,
+      address: body.address || null,
+      tags,
+      notes: body.notes || null,
+      ownerId: actor.id,
+    })
+    .returning();
 
-    return NextResponse.json(result, { status: 201 });
-  } catch (error) {
-    return NextResponse.json(
-      { error: `Error al crear contacto: ${error instanceof Error ? error.message : "Unknown"}` },
-      { status: 500 }
-    );
-  }
+  return NextResponse.json(created, { status: 201 });
 }
