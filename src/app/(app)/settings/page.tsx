@@ -56,7 +56,7 @@ export default async function SettingsPage() {
               <p className="text-sm text-muted-foreground">
                 Invite team members and manage who can access the CRM.
               </p>
-              <Button render={<Link href="/users" />} variant="outline" size="sm">
+              <Button render={<Link href="/users" />} nativeButton={false} variant="outline" size="sm">
                 Manage team
               </Button>
             </CardContent>
